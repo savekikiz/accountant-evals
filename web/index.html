@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ตรวจคุณภาพ agent เอกสารบัญชี</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--ink:#17262c;--soft:#5a6b72;--line:#d5dde0;--bg:#f3f6f6;--card:#fff;--main:#1f5c6e;--ok:#1b7148;--bad:#b3261e;--warn:#865300;--tint:#e6eff1}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Sarabun","Noto Sans Thai","Thonburi","Leelawadee UI",system-ui,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:28px 20px 80px}
+h1{font-size:26px;line-height:1.35;margin:0}h2{font-size:19px;margin:0 0 4px}h3{font-size:16px;margin:22px 0 6px}
+p{margin:4px 0}.soft{color:var(--soft)}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px;margin-top:18px}
+button,.button{font:inherit;font-weight:600;border:1px solid var(--main);background:var(--main);color:#fff;border-radius:7px;padding:8px 16px;cursor:pointer;text-decoration:none;display:inline-block}
+button.plain,.button.plain{background:#fff;color:var(--main)}button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,#drop:focus-within{outline:3px solid #7fb4c2;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+#drop{display:block;border:2px dashed #9fb3ba;border-radius:9px;padding:26px;text-align:center;margin-top:12px;cursor:pointer}
+#drop.over{background:var(--tint);border-color:var(--main)}#drop input{position:absolute;opacity:0;width:1px;height:1px}
+#docs{list-style:none;padding:0;margin:12px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+#docs button{width:100%;text-align:left;background:#fff;color:var(--ink);border-color:var(--line);font-weight:400;overflow-wrap:anywhere}
+#docs small{display:block;color:var(--ok)}#docs .todo small{color:var(--warn)}#docs .todo button{border-color:#cfa04f}
+.notice{border-radius:7px;padding:10px 14px;margin-top:12px;background:#fff5e0;color:#5f3b00}.notice.bad{background:#fdecea;color:#7d1a14}
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:16px}
+.three>div{border-top:3px solid var(--main);padding-top:8px}.big{font-size:30px;font-weight:700;line-height:1.3;font-variant-numeric:tabular-nums}
+.verdict{font-size:24px;font-weight:700}.pass{color:var(--ok)}.fail{color:var(--bad)}.wait{color:var(--warn)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}th{color:var(--soft);font-weight:600;white-space:nowrap}
+progress{width:100%;height:12px;accent-color:var(--main)}
+dialog{border:0;border-radius:12px;padding:0;color:var(--ink);box-shadow:0 12px 50px #0005}dialog::backdrop{background:#0f1f2699}
+#editor{width:min(1180px,96vw);height:92vh}#editor form{display:grid;grid-template-columns:1.25fr 1fr;height:100%}
+#preview{background:#dfe5e7;overflow:auto;height:92vh}#preview img{display:block;width:100%}#preview iframe{width:100%;height:100%;border:0}
+#fields{padding:18px;overflow:auto;height:92vh}.field{margin-top:11px}.field label{font-weight:600;font-size:15px}.field input:not([type=checkbox]),.field select{display:block;width:100%;font:inherit;padding:6px 9px;border:1px solid #9fb3ba;border-radius:6px;background:#fff}
+.field .unsure{font-weight:400;font-size:14px;color:var(--soft);display:inline-block}
+#ask{max-width:460px;padding:22px}
+@media(max-width:800px){#editor form{display:block;overflow:auto}#preview{height:45vh}#fields{height:auto}}
+</style>
+</head>
+<body>
+<main>
+  <h1>ตรวจคุณภาพ agent เอกสารบัญชี</h1>
+  <p class="soft" id="engine"></p>
+  <div id="alert" role="alert"></div>
+
+  <section aria-labelledby="h1">
+    <h2 id="h1">1. วางเอกสาร</h2>
+    <p class="soft">ใบกำกับภาษีหรือใบเสร็จ ไฟล์ละ 1 เอกสาร</p>
+    <label id="drop"><input type="file" id="file" multiple accept=".jpg,.jpeg,.png,.webp,.pdf"><strong>ลากไฟล์มาวาง หรือกดเพื่อเลือกไฟล์</strong><br><span class="soft">JPG, PNG, WEBP, PDF</span></label>
+  </section>
+
+  <section aria-labelledby="h2">
+    <h2 id="h2">2. กรอกเฉลย</h2>
+    <p class="soft" id="labelled"></p>
+    <ul id="docs"></ul>
+    <div class="row"><button class="plain" id="sheet">เปิดเฉลยใน Excel</button></div>
+  </section>
+
+  <section aria-labelledby="h3">
+    <h2 id="h3">3. ทดสอบและดูผล</h2>
+    <p class="soft">ลองก่อนเพื่อดูค่าใช้จ่าย แล้วจึงรันครบ</p>
+    <div class="row"><button id="trial">ลอง 3 ใบ</button><button id="full">รันครบทุกใบ</button>
+      <label id="history" hidden>ดูรอบก่อน <select id="runs" style="font:inherit;padding:6px"></select></label></div>
+    <div id="result" aria-live="polite"></div>
+  </section>
+</main>
+
+<dialog id="editor"><form method="dialog"><div id="preview"></div><div id="fields"></div></form></dialog>
+<dialog id="ask"><h2 id="askTitle"></h2><p id="askText"></p><div class="row"><button id="yes">เริ่มรัน</button><button class="plain" id="no">ยกเลิก</button></div></dialog>
+
+<script>
+const $=id=>document.getElementById(id);
+const el=(tag,props={},...kids)=>{const n=Object.assign(document.createElement(tag),props);n.append(...kids.filter(k=>k!=null));return n};
+const pct=x=>x==null?'-':(x*100).toFixed(1)+'%';
+const show=v=>v==null?'(ว่าง)':v===true?'ใช่':v===false?'ไม่ใช่':typeof v==='number'?v.toLocaleString('en-US',{minimumFractionDigits:2}):(state.types[v]||String(v));
+let state,current,timer;
+
+async function api(url,body){
+  const opt=body===undefined?{}:{method:'POST',headers:{'X-Evals':'1',...(body instanceof FormData?{}:{'Content-Type':'application/json'})},body:body instanceof FormData?body:JSON.stringify(body)};
+  let r;try{r=await fetch(url,opt)}catch{throw Error('ติดต่อโปรแกรมไม่ได้ ให้เปิดโปรแกรมใหม่อีกครั้ง')}
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw Error(j.error||'เกิดข้อผิดพลาด กรุณาลองใหม่');
+  return j;
+}
+function alertBox(lines,bad=true){$('alert').replaceChildren(...(lines.length?[el('div',{className:'notice'+(bad?' bad':'')},...lines.map(t=>el('p',{textContent:t})))]:[]));if(lines.length)$('alert').scrollIntoView({block:'nearest'})}
+const guard=f=>async(...a)=>{try{alertBox([]);await f(...a)}catch(e){alertBox([e.message])}};
+
+async function refresh(){
+  state=await api('/api/state');
+  $('engine').textContent=state.engine?`เชื่อมต่อผ่าน ${state.engine} · โมเดล ${state.model}`:'ยังไม่ได้เชื่อมต่อ Claude ดูวิธีตั้งค่าใน README.md';
+  const done=state.documents.filter(d=>d.confirmed).length;
+  $('labelled').textContent=state.documents.length?`ยืนยันแล้ว ${done} จาก ${state.documents.length} ใบ กดที่ชื่อไฟล์เพื่อกรอกหรือแก้`:'ยังไม่มีเอกสาร';
+  $('docs').replaceChildren(...[...state.documents].sort((a,b)=>a.confirmed-b.confirmed).map(d=>el('li',{className:d.confirmed?'':'todo'},
+    el('button',{onclick:()=>edit(d)},d.name,el('small',{textContent:(d.confirmed?'ยืนยันแล้ว':'รอกรอกเฉลย')+' · '+d.set})))));
+  const warn=[...state.problems,...state.missing.map(n=>`${n}: มีเฉลยแต่ไม่พบไฟล์เอกสาร`)];
+  if(warn.length)alertBox(['ต้องแก้ใน เฉลย.xlsx',...warn],false);
+  $('trial').disabled=$('full').disabled=!done||!!state.active||!state.engine;
+  $('history').hidden=!state.runs.length;
+  $('runs').replaceChildren(...state.runs.map(r=>el('option',{value:r.id,textContent:`${r.id.slice(6,8)}/${r.id.slice(4,6)}/${r.id.slice(0,4)} ${r.id.slice(9,11)}:${r.id.slice(11,13)} · ${r.kind}`})));
+  current=state.active||(state.runs.some(r=>r.id===current)?current:state.runs[0]?.id);
+  if(current){$('runs').value=current;await result()}
+}
+
+function edit(d){
+  $('preview').replaceChildren(d.pdf?el('iframe',{src:'/api/document?name='+encodeURIComponent(d.name),title:d.name}):el('img',{src:'/api/document?name='+encodeURIComponent(d.name),alt:'เอกสาร '+d.name}));
+  const inputs={},unsure={};
+  const rows=state.fields.map(f=>{
+    const v=d.values[f.key];let i;
+    if(f.key==='doc_type')i=el('select',{},el('option',{value:'',textContent:'เลือก'}),...Object.entries(state.types).map(([k,t])=>el('option',{value:k,textContent:t})));
+    else if(f.key==='is_complete')i=el('select',{},el('option',{value:'',textContent:'เลือก'}),el('option',{value:'ใช่',textContent:'ใช่'}),el('option',{value:'ไม่ใช่',textContent:'ไม่ใช่ (ยอดสรุปอยู่แผ่นอื่น)'}));
+    else i=el('input',{type:f.key==='doc_date'?'date':'text',inputMode:f.number?'decimal':'text',autocomplete:'off'});
+    i.id='f-'+f.key;i.value=v==null?'':v===true?'ใช่':v===false?'ไม่ใช่':v;inputs[f.key]=i;
+    unsure[f.key]=el('input',{type:'checkbox',checked:d.unconfirmed.includes(f.key)});
+    return el('div',{className:'field'},el('label',{htmlFor:i.id,textContent:f.name}),' ',el('label',{className:'unsure'},unsure[f.key],' อ่านไม่ชัด ไม่นับคะแนน'),i);
+  });
+  const error=el('p',{className:'fail'});error.setAttribute('role','alert');
+  const save=el('button',{type:'button',textContent:'ยืนยันเฉลย',onclick:async()=>{
+    save.disabled=true;error.textContent='';
+    try{await api('/api/label',{name:d.name,note:d.note,values:Object.fromEntries(Object.entries(inputs).map(([k,i])=>[k,i.value])),unconfirmed:Object.keys(unsure).filter(k=>unsure[k].checked)});$('editor').close();await refresh()}
+    catch(e){error.textContent=e.message}finally{save.disabled=false}}});
+  $('fields').replaceChildren(el('h2',{textContent:d.name}),el('p',{className:'soft',textContent:'กรอกตามที่พิมพ์บนเอกสาร ไม่มีข้อมูลให้เว้นว่าง วันที่ใช้ปี ค.ศ.'}),...rows,error,el('div',{className:'row'},save,el('button',{type:'button',className:'plain',textContent:'ปิด',onclick:()=>$('editor').close()})));
+  $('editor').showModal();
+}
+
+async function ask(kind){
+  const e=await api('/api/estimate?kind='+kind);
+  $('askTitle').textContent=kind==='trial'?'ลองกับเอกสาร '+e.documents+' ใบ':'รันครบ '+e.documents+' ใบ';
+  $('askText').textContent=(kind==='full'?`ใบละ ${e.rounds} รอบ รวม ${e.calls} ครั้ง `:'')+(e.usd==null?'ยังไม่รู้ค่าใช้จ่ายจริง ':`ประมาณ $${e.usd.toFixed(2)} `)+`ระบบจะหยุดส่งงานเพิ่มเมื่อใช้ถึง $${e.limit.toFixed(2)} และเอกสารจะถูกส่งให้ Claude อ่าน`;
+  $('yes').onclick=guard(async()=>{$('ask').close();current=(await api('/api/run',{kind,limit:e.limit})).id;await refresh()});
+  $('ask').showModal();
+}
+
+async function result(){
+  clearTimeout(timer);
+  const r=await api('/api/run/'+current),s=r.score,box=$('result'),out=[];
+  if(r.active){
+    box.replaceChildren(el('h3',{textContent:`กำลังอ่านเอกสาร ${r.done} จาก ${r.expected}`}),el('progress',{max:r.expected,value:r.done}),el('p',{className:'soft',textContent:`ใช้ไป $${r.cost.toFixed(2)}`}),el('div',{className:'row'},el('button',{className:'plain',textContent:'หยุด',onclick:guard(async()=>{await api(`/api/run/${current}/stop`,{});await result()})})));
+    timer=setTimeout(guard(async()=>{const x=await api('/api/run/'+current);x.active?await result():await refresh()}),2000);return;
+  }
+  const tone={provisional:'pass',certified:'pass',fail:'fail'}[r.verdict]||'wait';
+  out.push(el('h3',{className:'verdict '+tone,textContent:r.title}),el('p',{textContent:r.meaning}),el('p',{className:'soft',textContent:`${r.documents} ใบ × ${r.meta.rounds} รอบ · ใช้ไป $${r.cost.toFixed(2)}`}));
+  if(r.meta.message)out.push(el('div',{className:'notice',textContent:r.meta.message}));
+  const d=s.documents,h=s.levels.high;
+  out.push(el('div',{className:'three'},
+    el('div',{},'ความแม่นยำ',el('div',{className:'big',textContent:pct(s.overall.rate)}),el('span',{className:'soft',textContent:`ถูก ${s.overall.right} จาก ${s.overall.n} ช่อง · ถูกครบทั้งใบ ${d.right} จาก ${d.n} ใบ`})),
+    el('div',{},'ความเชื่อถือได้ของคะแนน',el('div',{className:'big',textContent:'≥ '+pct(d.lower)}),el('span',{className:'soft',textContent:`คือสัดส่วนเอกสารที่ถูกครบทั้งใบ ยืนยันได้ที่ความเชื่อมั่น 95% จาก ${d.n} ใบ`})),
+    el('div',{},'เมื่อ agent มั่นใจ "สูง" ถูกจริง',el('div',{className:'big',textContent:pct(h.rate)}),el('span',{className:'soft',textContent:`ถูก ${h.right} จาก ${h.n} ช่อง · ต้องให้คนตรวจ ${pct(s.review_rate)} ของช่องทั้งหมด`}))));
+  const table=(head,rows)=>el('div',{className:'scroll'},el('table',{},el('thead',{},el('tr',{},...head.map(t=>el('th',{textContent:t})))),el('tbody',{},...rows.map(c=>el('tr',{},...c.map(x=>x instanceof Node?el('td',{},x):el('td',{textContent:x})))))));
+  if(r.verdict!=='trial')out.push(el('h3',{textContent:'เกณฑ์ผ่าน'}),table(['เกณฑ์','ได้','ผล'],s.gates.map(g=>[g.name,g.percent?pct(g.value):g.value,el('strong',{className:g.ok?'pass':'fail',textContent:g.ok?'ผ่าน':'ไม่ผ่าน'})])));
+  const miss=x=>[x.case,x.field,x.outcome,show(x.got),show(x.want),x.level];
+  const head=['เอกสาร','ช่อง','ผิดแบบ','agent ตอบ','เฉลย','มั่นใจ'];
+  out.push(el('h3',{textContent:'จุดที่ผิดหนักสุด'}));
+  if(s.misses.length)out.push(table(head,s.misses.slice(0,3).map(miss)));else out.push(el('p',{textContent:s.hidden_misses?'ไม่พบในชุดปรับปรุง':'ไม่พบ'}));
+  if(s.misses.length>3)out.push(el('details',{},el('summary',{textContent:`ดูทั้งหมด ${s.misses.length} จุด`}),table(head,s.misses.map(miss))));
+  if(s.hidden_misses)out.push(el('p',{className:'soft',textContent:`ชุดสอบปลายทางผิดอีก ${s.hidden_misses} ครั้ง ไม่แสดงรายละเอียด เพื่อไม่ให้ปรับ agent ตามข้อสอบ`}));
+  if(r.errors.length)out.push(el('h3',{textContent:'เอกสารที่อ่านไม่สำเร็จ'}),table(['เอกสาร','สาเหตุ'],r.errors.map(x=>[x.case,x.error])));
+  if(r.previous){const p=r.previous,diff=(p.now-p.before)*100;out.push(el('h3',{textContent:'เทียบกับรอบก่อน'}),el('p',{textContent:`${pct(p.before)} เป็น ${pct(p.now)} (${diff>=0?'+':''}${diff.toFixed(1)} จุด) บนเอกสารเดียวกัน ${p.documents} ใบ${p.same_agent?' โดย agent ไม่ได้เปลี่ยน':''}`}))}
+  out.push(el('details',{},el('summary',{textContent:'ความแม่นยำรายช่อง'}),table(['ช่อง','ถูก','%'],Object.entries(s.fields).map(([f,v])=>[f,v.n?`${v.right}/${v.n}`:'ไม่มีตัวอย่าง',pct(v.rate)])),el('p',{className:'soft',textContent:Object.entries(s.sets).map(([k,v])=>`ชุด${k} ${pct(v.rate)}`).join(' · ')+(s.unstable.of?` · ตอบไม่ตรงกันระหว่างรอบ ${s.unstable.n} จาก ${s.unstable.of} ช่อง`:'')})));
+  if(r.next.length)out.push(el('h3',{textContent:'ควรทำต่อ'}),el('ul',{},...r.next.map(t=>el('li',{textContent:t}))));
+  out.push(el('div',{className:'row'},r.can_resume?el('button',{textContent:'รันต่อ',onclick:guard(async()=>{await api(`/api/run/${current}/resume`,{});await refresh()})}):null,el('a',{className:'button plain',href:`/api/run/${current}/report.xlsx`,textContent:'ดาวน์โหลดรายงาน Excel'})));
+  box.replaceChildren(...out);
+}
+
+const send=guard(async files=>{if(!files.length)return;const f=new FormData();for(const x of files)f.append('files',x);const r=await api('/api/upload',f);await refresh();if(r.rejected.length)alertBox(r.rejected)});
+$('file').onchange=e=>{send([...e.target.files]);e.target.value=''};
+addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>e.preventDefault());
+$('drop').ondragover=()=>$('drop').classList.add('over');$('drop').ondragleave=()=>$('drop').classList.remove('over');
+$('drop').ondrop=e=>{$('drop').classList.remove('over');send([...e.dataTransfer.files])};
+$('trial').onclick=guard(()=>ask('trial'));$('full').onclick=guard(()=>ask('full'));$('no').onclick=()=>$('ask').close();
+$('sheet').onclick=guard(()=>api('/api/open-sheet',{}));
+$('runs').onchange=guard(async e=>{current=e.target.value;await result()});
+addEventListener('focus',()=>{if(state&&!state.active&&!document.querySelector('dialog[open]'))guard(refresh)()});
+guard(refresh)();
+</script>
+</body>
+</html>

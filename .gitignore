@@ -1,0 +1,9 @@
+# ข้อมูลลูกค้า ห้ามเข้า git
+data-input/*
+data-output/*
+runs/*
+.venv/
+__pycache__/
+.pytest_cache/
+.DS_Store
+.env
